@@ -3,88 +3,111 @@ import cv2
 import numpy as np
 from PIL import Image
 
-st.title("Image Processing App (OpenCV + PIL)")
-st.write("Upload an image and see all processing outputs.")
+st.title("Interactive Image Processing App")
+st.write("Upload an image and choose the processing options.")
 
 uploaded_file = st.file_uploader("Upload Image", type=["jpg", "png", "jpeg"])
 
-def convert_opencv_to_streamlit(img):
+def cv_to_rgb(img):
     return cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
 
 if uploaded_file is not None:
-    # Read using PIL
     img_pil = Image.open(uploaded_file)
-
-    # Convert PIL → CV2
     img_cv = cv2.cvtColor(np.array(img_pil), cv2.COLOR_RGB2BGR)
 
     st.subheader("Original Image")
     st.image(img_pil)
 
-    # Grayscale OpenCV
-    gray_cv = cv2.cvtColor(img_cv, cv2.COLOR_BGR2GRAY)
-    st.subheader("Grayscale (OpenCV)")
-    st.image(gray_cv, clamp=True)
+    st.sidebar.header("Choose Operations")
 
-    # Grayscale PIL
-    gray_pil = img_pil.convert("L")
-    st.subheader("Grayscale (PIL)")
-    st.image(gray_pil)
+    # SIDEBAR OPTIONS
+    apply_grayscale = st.sidebar.checkbox("Grayscale")
+    apply_rotate = st.sidebar.checkbox("Rotate Image")
+    apply_mirror = st.sidebar.checkbox("Mirror Image")
+    apply_threshold = st.sidebar.checkbox("Thresholding")
+    apply_contours = st.sidebar.checkbox("Object Detection (Contours)")
+    apply_vertical_cut = st.sidebar.checkbox("Vertical Cut (Left Half)")
+    apply_horizontal_cut = st.sidebar.checkbox("Horizontal Cut (Top Half)")
+    apply_grid = st.sidebar.checkbox("Grid Cut")
 
-    # Height, Width, Channels
-    h, w = img_pil.size
-    st.write(f"**Height:** {img_cv.shape[0]}")
-    st.write(f"**Width:** {img_cv.shape[1]}")
-    st.write(f"**Channels:** {img_cv.shape[2]}")
+    # Rotation angle
+    if apply_rotate:
+        angle = st.sidebar.selectbox("Select Rotation Angle", [90, 180, 270])
 
-    # Rotations
-    st.subheader("Rotations")
-    rot_90 = cv2.rotate(img_cv, cv2.ROTATE_90_CLOCKWISE)
-    rot_180 = cv2.rotate(img_cv, cv2.ROTATE_180)
-    rot_270 = cv2.rotate(img_cv, cv2.ROTATE_90_COUNTERCLOCKWISE)
+    # Grid size
+    if apply_grid:
+        grid_size = st.sidebar.selectbox("Select Grid Size", ["2x2", "3x3", "4x4"])
 
-    st.image([convert_opencv_to_streamlit(rot_90),
-              convert_opencv_to_streamlit(rot_180),
-              convert_opencv_to_streamlit(rot_270)],
-             caption=["90°", "180°", "270°"])
+    st.write("---")
 
-    # Mirror
-    mirror = cv2.flip(img_cv, 1)
-    st.subheader("Mirrored Image")
-    st.image(convert_opencv_to_streamlit(mirror))
+    # OPERATIONS OUTPUT
+    if apply_grayscale:
+        st.subheader("Grayscale")
+        gray = cv2.cvtColor(img_cv, cv2.COLOR_BGR2GRAY)
+        st.image(gray, clamp=True)
 
-    # Thresholding
-    gray = cv2.cvtColor(img_cv, cv2.COLOR_BGR2GRAY)
-    _, thresh = cv2.threshold(gray, 120, 255, cv2.THRESH_BINARY_INV)
-    st.subheader("Threshold Image")
-    st.image(thresh)
+    if apply_rotate:
+        st.subheader(f"Rotated {angle}°")
+        if angle == 90:
+            rot = cv2.rotate(img_cv, cv2.ROTATE_90_CLOCKWISE)
+        elif angle == 180:
+            rot = cv2.rotate(img_cv, cv2.ROTATE_180)
+        else:
+            rot = cv2.rotate(img_cv, cv2.ROTATE_90_COUNTERCLOCKWISE)
+        st.image(cv_to_rgb(rot))
 
-    # Contours
-    contours, _ = cv2.findContours(thresh, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-    detected = img_cv.copy()
-    cv2.drawContours(detected, contours, -1, (0, 255, 0), 3)
-    st.subheader("Object Detection")
-    st.image(convert_opencv_to_streamlit(detected))
+    if apply_mirror:
+        st.subheader("Mirrored Image")
+        mirror = cv2.flip(img_cv, 1)
+        st.image(cv_to_rgb(mirror))
 
-    # Vertical Cut
-    vertical_cut = img_cv[:, :img_cv.shape[1] // 2]
-    st.subheader("Vertical Cut (Left Half)")
-    st.image(convert_opencv_to_streamlit(vertical_cut))
+    if apply_threshold:
+        st.subheader("Threshold Image")
+        gray = cv2.cvtColor(img_cv, cv2.COLOR_BGR2GRAY)
+        _, thresh = cv2.threshold(gray, 120, 255, cv2.THRESH_BINARY_INV)
+        st.image(thresh)
 
-    # Horizontal Cut
-    horizontal_cut = img_cv[:img_cv.shape[0] // 2, :]
-    st.subheader("Horizontal Cut (Top Half)")
-    st.image(convert_opencv_to_streamlit(horizontal_cut))
+    if apply_contours:
+        st.subheader("Object Detection (Contours)")
+        gray = cv2.cvtColor(img_cv, cv2.COLOR_BGR2GRAY)
+        _, thresh = cv2.threshold(gray, 120, 255, cv2.THRESH_BINARY_INV)
+        contours, _ = cv2.findContours(thresh, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        contoured = img_cv.copy()
+        cv2.drawContours(contoured, contours, -1, (0, 255, 0), 3)
+        st.image(cv_to_rgb(contoured))
 
-    # 4 × 4 Grid Blocks
-    st.subheader("4 × 4 Grid Blocks")
-    h, w, _ = img_cv.shape
-    grid_h, grid_w = 4, 4
-    block_h, block_w = h // grid_h, w // grid_w
+    if apply_vertical_cut:
+        st.subheader("Vertical Cut (Left Half)")
+        w = img_cv.shape[1]
+        cut = img_cv[:, :w//2]
+        st.image(cv_to_rgb(cut))
 
-    for i in range(grid_h):
-        cols = []
-        for j in range(grid_w):
-            block = img_cv[i*block_h:(i+1)*block_h, j*block_w:(j+1)*block_w]
-            cols.append(convert_opencv_to_streamlit(block))
-        st.image(cols, width=150)
+    if apply_horizontal_cut:
+        st.subheader("Horizontal Cut (Top Half)")
+        h = img_cv.shape[0]
+        cut = img_cv[:h//2, :]
+        st.image(cv_to_rgb(cut))
+
+    if apply_grid:
+        st.subheader("Grid Blocks")
+
+        if grid_size == "2x2":
+            gh, gw = 2, 2
+        elif grid_size == "3x3":
+            gh, gw = 3, 3
+        else:
+            gh, gw = 4, 4
+
+        h, w, _ = img_cv.shape
+        block_h = h // gh
+        block_w = w // gw
+
+        for i in range(gh):
+            row_imgs = []
+            for j in range(gw):
+                block = img_cv[i*block_h:(i+1)*block_h,
+                               j*block_w:(j+1)*block_w]
+                row_imgs.append(cv_to_rgb(block))
+
+            st.image(row_imgs, width=150)
+
